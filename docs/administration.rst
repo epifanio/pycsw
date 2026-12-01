@@ -199,6 +199,25 @@ by whatever loads the repository. Each declared queryable is then:
 A declared name that clashes with a core queryable, or that points to a column
 the table does not have, is skipped with a warning.
 
+.. _match-cap:
+
+Capping the count of matches
+----------------------------
+
+Every ``GetRecords`` counts its matches for ``numberOfRecordsMatched`` and orders
+them for ``SortBy``. Over millions of records a broad constraint makes both read
+every match. Set the environment variable ``PYCSW_MATCH_CAP`` to a positive
+integer to bound that work:
+
+- at most ``PYCSW_MATCH_CAP + 1`` matches are counted, so a client reading
+  ``numberOfRecordsMatched`` greater than the cap knows only that there are more;
+- under the cap the page is ordered as asked, by an expression no index serves
+  (an index walked backwards and filtered row by row is slowest when few records
+  match);
+- past the cap the page is not ordered (and no spatial ranking is applied).
+
+Unset, empty or ``0`` keeps the default: every match is counted and ordered.
+
 .. _existing-repository-requirements:
 
 Existing Repository Requirements

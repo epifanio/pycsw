@@ -53,6 +53,23 @@ from pycsw.core.etree import PARSER
 LOGGER = logging.getLogger(__name__)
 
 
+def match_cap_from_env():
+    ''' PYCSW_MATCH_CAP: count at most this many matches per GetRecords
+    (numberOfRecordsMatched is then match_cap + 1) and order a page only when
+    the matches fit under it. Unset, empty or 0: every match is counted and
+    ordered, as upstream. '''
+
+    raw = os.environ.get('PYCSW_MATCH_CAP', '').strip()
+    if not raw:
+        return 0
+    try:
+        cap = int(raw)
+    except ValueError:
+        LOGGER.warning('PYCSW_MATCH_CAP=%r is not an integer; ignored', raw)
+        return 0
+    return max(cap, 0)
+
+
 class Repository(object):
     _engines = {}
 
@@ -93,6 +110,7 @@ class Repository(object):
         self.context = context
         self.filter = repo_filter
         self.stable_sort = stable_sort
+        self.match_cap = match_cap_from_env()
         self.fts = False
         self.database = database
         self.table = table
@@ -501,8 +519,19 @@ class Repository(object):
             LOGGER.debug('No constraint detected')
             query = self.session.query(self.dataset)
 
-        total = self._get_repo_filter(query).count()
+        if self.match_cap:
+            # Count at most match_cap + 1 rows: counting every match of a broad
+            # constraint over millions of records reads them all.
+            total = self._get_repo_filter(query).limit(self.match_cap + 1).count()
+        else:
+            total = self._get_repo_filter(query).count()
+        # Past the cap the page is not ordered: ordering millions of matches
+        # costs as much as counting them.
+        capped = bool(self.match_cap) and total > self.match_cap
 
+        if util.ranking_pass and capped:
+            util.ranking_pass = False
+            util.ranking_query_geometry = ''
         if util.ranking_pass:  # apply spatial ranking
             # TODO: Check here for dbtype so to extract wkt from postgis native to wkt
             LOGGER.debug('spatial ranking detected')
@@ -513,10 +542,17 @@ class Repository(object):
             util.ranking_pass = False
             util.ranking_query_geometry = ''
 
-        if sortby is not None:  # apply sorting
+        if sortby is not None and capped:
+            LOGGER.debug('sorting skipped: more than %d matches', self.match_cap)
+        elif sortby is not None:  # apply sorting
             LOGGER.debug('sorting detected')
             # TODO: Check here for dbtype so to extract wkt from postgis native to wkt
             sortby_column = getattr(self.dataset, sortby['propertyname'])
+            if self.match_cap:
+                # An expression no index serves: with a LIMIT, PostgreSQL may
+                # otherwise walk the column's index backwards and filter row by
+                # row, which is slowest when few records match.
+                sortby_column = func.coalesce(sortby_column, sortby_column)
 
             if sortby['order'] == 'DESC':  # descending sort
                 if 'spatial' in sortby and sortby['spatial']:  # spatial sort

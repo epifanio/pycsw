@@ -740,11 +740,16 @@ def kvp2filterxml(kvp, context, profiles, fes_version='1.0'):
     # Render etree to string XML
     filterstring = etree.tostring(root, encoding='unicode')
     if fes_version == '2.0':
-        filterstring = filterstring.replace('PropertyName', 'ValueReference')\
+        # rename elements only: values such as srsName="urn:ogc:def:crs:..."
+        # or a q literal must stay as they are
+        filterstring = filterstring.replace('<ogc:PropertyName>', '<fes20:ValueReference>')\
+                                   .replace('</ogc:PropertyName>', '</fes20:ValueReference>')\
                                    .replace('xmlns:ogc="http://www.opengis.net/ogc"', 'xmlns:fes20="http://www.opengis.net/fes/2.0"')\
-                                   .replace('ogc:', 'fes20:')\
+                                   .replace('<ogc:', '<fes20:')\
+                                   .replace('</ogc:', '</fes20:')\
                                    .replace('xmlns:gml311="http://www.opengis.net/gml"', 'xmlns:gml32="http://www.opengis.net/gml/3.2"')\
-                                   .replace('gml311:', 'gml32:')
+                                   .replace('<gml311:', '<gml32:')\
+                                   .replace('</gml311:', '</gml32:')
 
     LOGGER.debug(filterstring)
 

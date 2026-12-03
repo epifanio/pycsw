@@ -38,7 +38,7 @@ from pycsw.ogc.csw.cql import cql2fes
 from pycsw import opensearch
 from pycsw.core import metadata, util
 from pycsw.core.formats.fmt_json import xml2dict
-from pycsw.core.pygeofilter_ext import PycswCSWFES11Parser
+from pycsw.core.pygeofilter_ext import PycswCSWFES20Parser
 from pycsw.ogc.fes import fes1, fes2
 import logging
 
@@ -797,7 +797,7 @@ class Csw3:
                             self.parent.context.namespaces, self.parent.orm, self.parent.language['text'], self.parent.repository.fts)
                             self.parent.kvp['constraint']['_dict'] = xml2dict(etree.tostring(doc), self.parent.context.namespaces)
                         else:
-                            pc = PycswCSWFES11Parser()
+                            pc = PycswCSWFES20Parser()
                             self.parent.kvp['constraint'] = {
                                 'ast': pc.parse(self.parent.kvp['constraint'])
                             }
@@ -1690,7 +1690,7 @@ class Csw3:
                     self.parent.context.namespaces, self.parent.orm, self.parent.language['text'], self.parent.repository.fts)
                     query['_dict'] = xml2dict(etree.tostring(tmp), self.parent.context.namespaces)
                 else:
-                    pc = PycswCSWFES11Parser()
+                    pc = PycswCSWFES20Parser()
                     query['ast'] = pc.parse(tmp)
             except Exception as err:
                 return 'Invalid Filter request: %s' % err

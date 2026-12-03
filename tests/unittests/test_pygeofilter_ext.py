@@ -5,7 +5,8 @@ from shapely import wkt
 from shapely.geometry import shape
 
 from pycsw.core.etree import etree
-from pycsw.core.pygeofilter_ext import PycswCSWFES11Parser, gml_to_xy
+from pycsw.core.pygeofilter_ext import (PycswCSWFES11Parser, PycswCSWFES20Parser,
+                                        gml_to_xy)
 from pycsw.ogc.gml import gml3
 
 pytestmark = pytest.mark.unit
@@ -20,9 +21,9 @@ def bbox_filter(lower, upper, srs=None):
       <gml:upperCorner>{upper}</gml:upperCorner></gml:Envelope></ogc:BBOX></ogc:Filter>'''
 
 
-def parsed_bounds(filter_xml):
+def parsed_bounds(filter_xml, parser=PycswCSWFES11Parser):
     """(minx, miny, maxx, maxy) of the geometry pygeofilter parsed."""
-    node = PycswCSWFES11Parser().parse(filter_xml)
+    node = parser().parse(filter_xml)
     stack = [node]
     while stack:
         node = stack.pop()
@@ -89,3 +90,43 @@ def test_input_element_is_not_modified():
     gml_to_xy(element)
     assert element.find('.//{http://www.opengis.net/gml}lowerCorner').text == '76 10'
     assert element.find('.//{http://www.opengis.net/gml}Envelope').get('srsName') is None
+
+
+# FES 2.0 (CSW 3.0)
+
+NS20 = 'xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="http://www.opengis.net/gml/3.2"'
+
+
+def bbox_filter20(lower, upper, srs=None):
+    srs_attr = f' srsName="{srs}"' if srs else ''
+    return f'''<fes:Filter {NS20}><fes:BBOX><fes:ValueReference>ows:BoundingBox</fes:ValueReference>
+      <gml:Envelope{srs_attr}><gml:lowerCorner>{lower}</gml:lowerCorner>
+      <gml:upperCorner>{upper}</gml:upperCorner></gml:Envelope></fes:BBOX></fes:Filter>'''
+
+
+def parsed_bounds20(filter_xml):
+    return parsed_bounds(filter_xml, PycswCSWFES20Parser)
+
+
+@pytest.mark.parametrize('srs', [None, 'urn:ogc:def:crs:EPSG::4326', 'EPSG:4326'])
+def test_fes20_latitude_first_crs_is_swapped(srs):
+    assert parsed_bounds20(bbox_filter20('76 10', '80 20', srs)) == (10, 76, 20, 80)
+
+
+@pytest.mark.parametrize('srs', ['urn:ogc:def:crs:OGC:1.3:CRS84', 'urn:ogc:def:crs:OGC::CRS84'])
+def test_fes20_longitude_first_crs_is_kept(srs):
+    assert parsed_bounds20(bbox_filter20('10 76', '20 80', srs)) == (10, 76, 20, 80)
+
+
+def test_fes20_comparison():
+    xml = f'''<fes:Filter {NS20}><fes:PropertyIsEqualTo>
+      <fes:ValueReference>csw:AnyText</fes:ValueReference><fes:Literal>Svalbard</fes:Literal>
+      </fes:PropertyIsEqualTo></fes:Filter>'''
+    node = PycswCSWFES20Parser().parse(xml)
+    assert (node.lhs.name, node.rhs) == ('csw:AnyText', 'Svalbard')
+
+
+def test_fes11_parser_rejects_fes20():
+    # what CSW 3.0 used for repositories without a database
+    with pytest.raises(Exception):
+        PycswCSWFES11Parser().parse(bbox_filter20('10 76', '20 80'))

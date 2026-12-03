@@ -43,6 +43,7 @@ from pygeofilter.backends.sqlalchemy.evaluate import SQLAlchemyFilterEvaluator
 from pygeofilter.parsers.fes.util import Element
 from pygeofilter.parsers.fes.util import handle as fhandle
 from pygeofilter.parsers.fes.v11 import FES11Parser
+from pygeofilter.parsers.fes.v20 import FES20Parser
 
 from pycsw.core.etree import etree
 from pycsw.core.util import bbox2wktpolygon
@@ -220,6 +221,15 @@ class PycswCSWFES11Parser(FES11Parser):
         # GML coordinates in the axis order of their CRS, as for database
         # repositories (see gml_to_xy)
         return FES11Parser().parse(gml_to_xy(input_))
+
+
+class PycswCSWFES20Parser(FES20Parser):
+    """FES 2.0 filters (CSW 3.0), for repositories without a database"""
+
+    def parse(self, input_):
+        # GML coordinates in the axis order of their CRS, as for database
+        # repositories (see gml_to_xy)
+        return FES20Parser().parse(gml_to_xy(input_))
 
 #    @fhandle('BBOX')
 #    def geometry_bbox(self, node: Element, lhs, rhs, crs=None):

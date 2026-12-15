@@ -224,6 +224,10 @@ class API:
         else:
             pretty_print = str2bool(self.config['server'].get('pretty_print', False))
             content = to_json(data, pretty_print)
+            if 'json' not in headers.get('Content-Type', ''):
+                # JSON is all there is for this response (e.g. XML was
+                # asked for): say so instead of labelling it as XML
+                headers['Content-Type'] = 'application/json'
 
         headers['Content-Length'] = len(content.encode('utf-8'))
 
@@ -646,6 +650,11 @@ class API:
         LOGGER.debug(f'Request args (lower case): {args.keys()}')
 
         headers_['Content-Type'] = self.get_content_type(headers_, args)
+
+        if args.get('f') == 'xml':
+            msg = 'XML is only available for a single record (items/{recordId}?f=xml)'
+            LOGGER.debug(msg)
+            return self.get_exception(400, headers_, 'InvalidParameterValue', msg)
 
         reserved_query_params = [
             'distributedsearch',

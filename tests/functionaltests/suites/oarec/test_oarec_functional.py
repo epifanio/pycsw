@@ -341,6 +341,30 @@ def test_items_invalid_offset(config, offset):
     assert content['description'] == 'Offset must be 0 or a positive integer'
 
 
+def test_items_xml_is_refused(config):
+    # a list of records has no XML representation: it was JSON labelled
+    # application/xml
+    api = API(config)
+    headers, status, content = api.items({}, None, {'f': 'xml'})
+    assert status == 400
+    assert headers['Content-Type'] == 'application/json'
+    content = json.loads(content)
+    assert content['code'] == 'InvalidParameterValue'
+    assert 'items/{recordId}?f=xml' in content['description']
+
+
+def test_json_responses_are_labelled_json(config):
+    api = API(config)
+    headers, status, content = api.items({'Accept': 'application/xml'}, None, {})
+    assert status == 200
+    assert headers['Content-Type'] == 'application/json'
+    assert json.loads(content)['numberReturned'] == 10
+
+    headers, status, content = api.landing_page({}, {'f': 'xml'})
+    assert headers['Content-Type'] == 'application/json'
+    assert json.loads(content)['id'] == 'pycsw-catalogue'
+
+
 def test_items_offset_zero(config):
     api = API(config)
     headers, status, content = api.items({}, None, {'offset': '0'})
